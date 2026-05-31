@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدخال درجات الطلاب - مطابقة ملفات Excel</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 { font-size: 2.2em; margin-bottom: 10px; }
+        .header p { font-size: 1.1em; opacity: 0.9; }
+
+        /* ════════════════════════════════════════ */
+        /* قسم تحميل قالب الأسماء */
+        /* ════════════════════════════════════════ */
+        .names-template-section {
+            padding: 25px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-bottom: 3px solid #667eea;
+            text-align: center;
+        }
+
+        .names-template-section h2 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 1.4em;
+        }
+
+        .names-template-section .hint {
+            color: #6c757d;
+            font-size: 0.95em;
+            margin-bottom: 15px;
+        }
+
+        .upload-box {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 30px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .upload-box:hover {
+            border-color: #764ba2;
+            background: #f0f4ff;
+            transform: translateY(-2px);
+        }
+        .upload-icon { font-size: 2.5em; margin-bottom: 10px; color: #667eea; }
+        .upload-text { font-size: 1.1em; color: #495057; margin-bottom: 8px; }
+        .upload-hint { color: #6c757d; font-size: 0.85em; }
+
+        .file-info {
+            padding: 12px;
+            background: #e8f5e9;
+            border-radius: 10px;
+            margin-top: 15px;
+            display: none;
+            max-width: 600px;
+            margin: 15px auto 0;
+        }
+        .file-info.show { display: block; }
+        .file-name { font-weight: 600; color: #2e7d32; }
+
+        /* ════════════════════════════════════════ */
+        /* قسم أزرار تحميل الدرجات */
+        /* ════════════════════════════════════════ */
+        .grades-import-section {
+            padding: 20px 25px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+            display: none;
+        }
+        .grades-import-section.show { display: block; }
+
+        .grades-import-section h3 {
+            text-align: center;
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .import-buttons-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.95em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(17, 153, 142, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+            color: white;
+        }
+
+        .btn-info {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+        .btn-info:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(79, 172, 254, 0.4);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-red-small {
+            background: linear-gradient(135deg, #ff416c 0%, #ff1744 100%);
+            color: white;
+            padding: 8px 16px;
+            font-size: 0.9em;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-red-small:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(255, 23, 68, 0.4);
+        }
+
+        .btn-purple {
+            background: linear-gradient(135deg, #9b59b6 0%, #8e44ad 100%);
+            color: white;
+        }
+        .btn-purple:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(155, 89, 182, 0.4);
+        }
+
+        .btn-orange {
+            background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+            color: white;
+        }
+        .btn-orange:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255, 152, 0, 0.4);
+        }
+
+        .btn-teal {
+            background: linear-gradient(135deg, #009688 0%, #00796b 100%);
+            color: white;
+        }
+        .btn-teal:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 150, 136, 0.4);
+        }
+
+        .btn-pink {
+            background: linear-gradient(135deg, #e91e63 0%, #c2185b 100%);
+            color: white;
+        }
+
+        /* ════════════════════════════════════════ */
+        /* شريط التحكم الرئيسي */
+        /* ════════════════════════════════════════ */
+        .controls {
+            padding: 15px 25px;
+            background: #fff;
+            border-bottom: 2px solid #e9ecef;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .input-group label { font-weight: 600; color: #495057; font-size: 0.9em; }
+        .input-group input {
+            padding: 8px 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 0.95em;
+            width: 70px;
+        }
+        .input-group input:focus { outline: none; border-color: #667eea; }
+
+        /* ════════════════════════════════════════ */
+        /* الجدول */
+        /* ════════════════════════════════════════ */
+        .table-container {
+            padding: 25px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88em;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th {
+            padding: 10px 6px;
+            text-align: center;
+            font-weight: 600;
+            position: relative;
+            min-width: 75px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        th .exam-name, th .hw-name {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.5);
+            color: white;
+            padding: 3px 5px;
+            border-radius: 5px;
+            text-align: center;
+            width: 90%;
+            font-size: 0.8em;
+        }
+
+        td {
+            padding: 8px 6px;
+            text-align: center;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        tbody tr:hover { background: #f8f9fa; }
+        tbody tr:nth-child(even) { background: #f8f9fa; }
+        tbody tr:nth-child(even):hover { background: #e9ecef; }
+
+        .student-name {
+            width: 100%;
+            padding: 6px;
+            border: 2px solid #dee2e6;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 0.95em;
+        }
+        .student-name:focus { outline: none; border-color: #667eea; }
+
+        .grade-input {
+            width: 55px;
+            padding: 5px;
+            border: 2px solid #dee2e6;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 0.9em;
+        }
+        .grade-input:focus { outline: none; border-color: #667eea; }
+        .grade-input::-webkit-inner-spin-button,
+        .grade-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+        .study-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: 600;
+            margin-right: 5px;
+        }
+        .study-morning { background: #fff3cd; color: #856404; }
+        .study-evening { background: #d1ecf1; color: #0c5460; }
+
+        .total-cell {
+            font-weight: 700;
+            color: #667eea;
+            font-size: 1.05em;
+            background: #f0f4ff;
+        }
+
+        .final-grade {
+            font-weight: 700;
+            color: #11998e;
+            font-size: 1.15em;
+            background: #e8f5e9;
+        }
+
+        .delete-btn {
+            background: #ff416c;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 26px;
+            height: 26px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.3s;
+        }
+        .delete-btn:hover { background: #ff1744; transform: scale(1.1); }
+
+        .highlight-pass { background: #d4edda !important; }
+        .highlight-fail { background: #f8d7da !important; }
+
+        .section-header {
+            background: #495057;
+            color: white;
+            padding: 5px;
+            font-size: 0.75em;
+            font-weight: 600;
+        }
+
+        .max-badge {
+            font-size: 0.65em;
+            color: rgba(255,255,255,0.8);
+            display: block;
+            margin-top: 2px;
+        }
+
+        /* ════════════════════════════════════════ */
+        /* الإحصائيات */
+        /* ════════════════════════════════════════ */
+        .stats-bar {
+            padding: 20px 25px;
+            background: #f8f9fa;
+            border-top: 2px solid #e9ecef;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .stat-item { text-align: center; }
+        .stat-value { font-size: 1.8em; font-weight: 700; color: #667eea; }
+        .stat-label { color: #6c757d; font-size: 0.9em; }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+        }
+        .empty-state div { font-size: 4em; margin-bottom: 20px; }
+
+        /* ════════════════════════════════════════ */
+        /* المودال */
+        /* ════════════════════════════════════════ */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 650px;
+            width: 90%;
+            text-align: center;
+            animation: modalPop 0.3s ease;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        @keyframes modalPop {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal h3 { margin-bottom: 15px; color: #333; }
+        .modal p { color: #666; margin-bottom: 15px; }
+        .modal-buttons { display: flex; gap: 15px; justify-content: center; margin-top: 20px; }
+
+        .mapping-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 12px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            text-align: right;
+        }
+        .mapping-row label {
+            font-weight: 600;
+            color: #495057;
+            min-width: 160px;
+            text-align: right;
+        }
+        .mapping-row select {
+            flex: 1;
+            padding: 8px 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 6px;
+            font-size: 1em;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 10px;
+            margin-top: 10px;
+            display: none;
+        }
+        .error-message.show { display: block; }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 12px;
+            border-radius: 10px;
+            margin-top: 10px;
+            display: none;
+        }
+        .success-message.show { display: block; }
+
+        .formula-box {
+            background: #e3f2fd;
+            border: 2px solid #2196f3;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 25px;
+            text-align: center;
+            font-size: 0.95em;
+            color: #1565c0;
+            line-height: 2;
+        }
+        .formula-box strong { color: #0d47a1; }
+
+        @media (max-width: 768px) {
+            .controls { flex-direction: column; }
+            .input-group { width: 100%; justify-content: center; }
+            th, td { padding: 5px 3px; font-size: 0.75em; }
+            .grade-input { width: 40px; padding: 3px; font-size: 0.8em; }
+            .mapping-row { flex-direction: column; align-items: stretch; }
+            .mapping-row label { min-width: auto; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 نظام إدخال درجات الطلاب</h1>
+            <p>الخطوة 1: تحميل قالب الأسماء | الخطوة 2: تحميل ملف الدرجات لكل عمود</p>
+        </div>
+
+        <!-- ════════════════════════════════════════ -->
+        <!-- قسم تحميل قالب الأسماء -->
+        <!-- ════════════════════════════════════════ -->
+        <div class="names-template-section" id="namesTemplateSection">
+            <h2>📁 الخطوة الأولى: تحميل قالب أسماء الطلاب</h2>
+            <p class="hint">الملف يجب أن يحتوي على عمود <strong>"اسم الطالب"</strong> وعمود <strong>"الدراسة"</strong> (صباحية / مسائية)</p>
+
+            <div class="upload-box" id="namesUploadBox" onclick="document.getElementById('namesFileInput').click()">
+                <div class="upload-icon">📋</div>
+                <div class="upload-text">اضغط هنا لتحميل قالب الأسماء</div>
+                <div class="upload-hint">صيغة الملف: Excel (.xlsx, .xls) أو CSV</div>
+            </div>
+            <input type="file" id="namesFileInput" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleNamesFile(event)">
+
+            <div class="file-info" id="namesFileInfo">
+                <span class="file-name" id="namesFileName"></span>
+                <span id="namesFileDetails"></span>
+            </div>
+
+            <div class="error-message" id="namesErrorMessage"></div>
+            <div class="success-message" id="namesSuccessMessage"></div>
+
+            <div id="namesMappingContainer" style="max-width: 600px; margin: 15px auto; text-align: right; display: none;"></div>
+
+            <div style="text-align: center; margin-top: 15px;">
+                <button class="btn btn-success" id="confirmNamesBtn" style="display: none;" onclick="confirmNamesImport()">
+                    <span>✅</span> تأكيد استيراد الأسماء
+                </button>
+            </div>
+        </div>
+
+        <!-- ════════════════════════════════════════ -->
+        <!-- قسم أزرار تحميل الدرجات -->
+        <!-- ════════════════════════════════════════ -->
+        <div class="grades-import-section" id="gradesImportSection">
+            <h3>📥 الخطوة الثانية: تحميل ملف الدرجات لكل عمود (اسم الطالب + الدرجة)</h3>
+
+            <div class="import-buttons-grid">
+                <!-- اختبارات -->
+                <button class="btn btn-primary" onclick="openGradeImportModal('exam', 0, 'اختبار 1')">
+                    <span>📝</span> تحميل اختبار 1
+                </button>
+                <button class="btn btn-primary" onclick="openGradeImportModal('exam', 1, 'اختبار 2')">
+                    <span>📝</span> تحميل اختبار 2
+                </button>
+                <button class="btn btn-primary" onclick="openGradeImportModal('exam', 2, 'اختبار 3')">
+                    <span>📝</span> تحميل اختبار 3
+                </button>
+                <button class="btn btn-primary" onclick="openGradeImportModal('exam', 3, 'اختبار 4')">
+                    <span>📝</span> تحميل اختبار 4
+                </button>
+
+                <!-- واجبات -->
+                <button class="btn btn-purple" onclick="openGradeImportModal('homework', 0, 'واجب 1')">
+                    <span>📄</span> تحميل واجب 1
+                </button>
+                <button class="btn btn-purple" onclick="openGradeImportModal('homework', 1, 'واجب 2')">
+                    <span>📄</span> تحميل واجب 2
+                </button>
+
+                <!-- المختبر والتقارير والحضور -->
+                <button class="btn btn-info" onclick="openGradeImportModal('lab', 0, 'المختبر')">
+                    <span>🧪</span> تحميل المختبر
+                </button>
+                <button class="btn btn-teal" onclick="openGradeImportModal('reports', 0, 'التقارير')">
+                    <span>📊</span> تحميل التقارير
+                </button>
+                <button class="btn btn-orange" onclick="openGradeImportModal('attendance', 0, 'الحضور')">
+                    <span>✅</span> تحميل الحضور
+                </button>
+
+                <!-- الفاينل -->
+                <button class="btn-red-small" onclick="openGradeImportModal('practicalFinal', 0, 'الفاينل العملي')">
+                    <span>🔬</span> تحميل الفاينل العملي
+                </button>
+                <button class="btn-red-small" onclick="openGradeImportModal('writtenFinal', 0, 'الفاينل الورقي')">
+                    <span>📑</span> تحميل الفاينل الورقي
+                </button>
+
+                <!-- درجة النصف -->
+                <button class="btn btn-warning" onclick="openGradeImportModal('midterm', 0, 'درجة النصف')">
+                    <span>📋</span> تحميل درجة النصف
+                </button>
+            </div>
+        </div>
+
+        <!-- ════════════════════════════════════════ -->
+        <!-- شريط التحكم -->
+        <!-- ════════════════════════════════════════ -->
+        <div class="controls">
+            <div class="input-group">
+                <label>عدد الاختبارات:</label>
+                <input type="number" id="examCount" value="4" min="1" max="10" onchange="updateExamCount()">
+            </div>
+            <div class="input-group">
+                <label>عدد الواجبات:</label>
+                <input type="number" id="hwCount" value="2" min="1" max="10" onchange="updateHwCount()">
+            </div>
+            <button class="btn btn-primary" onclick="addStudent()">
+                <span>➕</span> إضافة طالب
+            </button>
+            <button class="btn btn-success" onclick="exportToExcel()">
+                <span>📥</span> تصدير الكل
+            </button>
+            <button class="btn btn-danger" onclick="clearAll()">
+                <span>🗑️</span> مسح الكل
+            </button>
+        </div>
+
+        <div class="formula-box">
+            <strong>📐 معادلة الحساب:</strong><br>
+            السعي التكويني 40% = معدل الاختبارات + معدل الواجبات + المختبر + التقارير + الحضور (كل من 10)<br>
+            درجة النصف 10% = معدل الاختبارات (من 10)<br>
+            <strong>السعي النهائي 50% = السعي التكويني + درجة النصف</strong>
+        </div>
+
+        <!-- ════════════════════════════════════════ -->
+        <!-- الجدول -->
+        <!-- ════════════════════════════════════════ -->
+        <div class="table-container">
+            <table id="gradesTable">
+                <thead>
+                    <tr>
+                        <th rowspan="2">#</th>
+                        <th rowspan="2">اسم الطالب</th>
+                        <th rowspan="2">الدراسة</th>
+                        <th colspan="4" class="section-header">الاختبارات <span class="max-badge">(من 10)</span></th>
+                        <th colspan="2" class="section-header">الواجبات <span class="max-badge">(من 10)</span></th>
+                        <th rowspan="2">المختبر<br><span class="max-badge">(من 10)</span></th>
+                        <th rowspan="2">التقارير<br><span class="max-badge">(من 10)</span></th>
+                        <th rowspan="2">الحضور<br><span class="max-badge">(من 10)</span></th>
+                        <th rowspan="2" style="background: #11998e;">السعي التكويني<br>40%</th>
+                        <th rowspan="2" style="background: #667eea;">درجة النصف<br>10%</th>
+                        <th rowspan="2">الفاينل العملي<br><span class="max-badge">(من 25)</span></th>
+                        <th rowspan="2">الفاينل الورقي<br><span class="max-badge">(من 25)</span></th>
+                        <th rowspan="2" style="background: #ff416c;">السعي النهائي<br>50%</th>
+                        <th rowspan="2">🗑️</th>
+                    </tr>
+                    <tr id="subHeadersRow"></tr>
+                </thead>
+                <tbody id="studentsBody"></tbody>
+            </table>
+
+            <div id="emptyState" class="empty-state">
+                <div>📚</div>
+                <h3>لا يوجد طلاب مسجلين</h3>
+                <p>الرجاء تحميل قالب الأسماء أولاً</p>
+            </div>
+        </div>
+
+        <div class="stats-bar" id="statsBar" style="display: none;">
+            <div class="stat-item">
+                <div class="stat-value" id="totalStudents">0</div>
+                <div class="stat-label">إجمالي الطلاب</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="avgFormative">0</div>
+                <div class="stat-label">متوسط السعي التكويني</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="avgMid">0</div>
+                <div class="stat-label">متوسط درجة النصف</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="avgFinal">0</div>
+                <div class="stat-label">متوسط السعي النهائي</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="passRate">0%</div>
+                <div class="stat-label">نسبة النجاح</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════ -->
+    <!-- مودال التأكيد -->
+    <!-- ════════════════════════════════════════ -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <h3 id="modalTitle">تأكيد</h3>
+            <p id="modalMessage">هل أنت متأكد؟</p>
+            <div class="modal-buttons">
+                <button class="btn btn-danger" onclick="confirmAction()">نعم</button>
+                <button class="btn btn-primary" onclick="closeModal()">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════ -->
+    <!-- مودال استيراد الدرجات -->
+    <!-- ════════════════════════════════════════ -->
+    <div class="modal-overlay" id="gradeImportModalOverlay">
+        <div class="modal" style="max-width: 600px;">
+            <h3 id="gradeImportTitle">📥 تحميل ملف الدرجات</h3>
+            <p id="gradeImportDesc" style="color: #666; margin-bottom: 15px;">الملف يجب أن يحتوي على: اسم الطالب + الدرجة</p>
+
+            <div class="upload-box" id="gradeUploadBox" onclick="document.getElementById('gradeFileInput').click()">
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">اضغط هنا لتحميل ملف Excel</div>
+                <div class="upload-hint">صيغة الملف: Excel (.xlsx, .xls) أو CSV</div>
+            </div>
+            <input type="file" id="gradeFileInput" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleGradeFile(event)">
+
+            <div class="file-info" id="gradeFileInfo">
+                <span class="file-name" id="gradeFileName"></span>
+                <span id="gradeFileDetails"></span>
+            </div>
+
+            <div class="error-message" id="gradeErrorMessage"></div>
+            <div class="success-message" id="gradeSuccessMessage"></div>
+
+            <div id="gradeMappingContainer" style="margin-top: 15px; text-align: right;"></div>
+
+            <div class="modal-buttons">
+                <button class="btn btn-success" onclick="confirmGradeImport()">
+                    <span>✅</span> مطابقة واستيراد
+                </button>
+                <button class="btn btn-primary" onclick="closeGradeImportModal()">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════
+        // المتغيرات العامة
+        // ═══════════════════════════════════════════════════
+        let students = [];
+        let examCount = 4;
+        let hwCount = 2;
+        let nextId = 1;
+        let pendingAction = null;
+
+        // بيانات الاستيراد الحالية
+        let currentImportType = '';
+        let currentImportIndex = 0;
+        let currentImportLabel = '';
+        let importedGradeData = null;
+        let importedGradeHeaders = [];
+
+        // بيانات قالب الأسماء
+        let namesImportedData = null;
+        let namesImportedHeaders = [];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            updateHeaders();
+            updateUI();
+            setupDragDrop('namesUploadBox', 'namesFileInput');
+            setupDragDrop('gradeUploadBox', 'gradeFileInput');
+        });
+
+        // ═══════════════════════════════════════════════════
+        // إعداد السحب والإفلات
+        // ═══════════════════════════════════════════════════
+        function setupDragDrop(boxId, inputId) {
+            const box = document.getElementById(boxId);
+            if (!box) return;
+
+            box.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                box.style.borderColor = '#11998e';
+                box.style.background = '#e8f5e9';
+            });
+            box.addEventListener('dragleave', () => {
+                box.style.borderColor = '#667eea';
+                box.style.background = 'white';
+            });
+            box.addEventListener('drop', (e) => {
+                e.preventDefault();
+                box.style.borderColor = '#667eea';
+                box.style.background = 'white';
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    document.getElementById(inputId).files = files;
+                    if (inputId === 'namesFileInput') {
+                        handleNamesFile({ target: { files: files } });
+                    } else {
+                        handleGradeFile({ target: { files: files } });
+                    }
+                }
+            });
+        }
+
+        // ═══════════════════════════════════════════════════
+        // ═══════ قسم تحميل قالب الأسماء ═══════
+        // ═══════════════════════════════════════════════════
+
+        function handleNamesFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const validTypes = ['.xlsx', '.xls', '.csv'];
+            const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+            if (!validTypes.includes(ext)) {
+                showNamesError('الملف يجب أن يكون بصيغة Excel أو CSV');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', codepage: 65001 });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+                    if (jsonData.length < 2) {
+                        showNamesError('الملف فارغ أو لا يحتوي على بيانات كافية');
+                        return;
+                    }
+
+                    namesImportedHeaders = jsonData[0].map(h => String(h).trim());
+                    namesImportedData = jsonData.slice(1).filter(row => row.some(cell => cell !== ''));
+
+                    document.getElementById('namesFileName').textContent = file.name;
+                    document.getElementById('namesFileDetails').textContent = ` | ${namesImportedData.length} طالب | ${namesImportedHeaders.length} عمود`;
+                    document.getElementById('namesFileInfo').classList.add('show');
+
+                    showNamesSuccess(`تم قراءة الملف! ${namesImportedData.length} طالب/ة`);
+                    showNamesMapping();
+
+                } catch (err) {
+                    showNamesError('خطأ في قراءة الملف: ' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function showNamesMapping() {
+            const container = document.getElementById('namesMappingContainer');
+            container.innerHTML = '';
+            container.style.display = 'block';
+
+            const fields = [
+                { id: 'names_map_name', label: 'اسم الطالب *', required: true },
+                { id: 'names_map_study', label: 'الدراسة (صباحية/مسائية)', required: false }
+            ];
+
+            fields.forEach(field => {
+                const row = document.createElement('div');
+                row.className = 'mapping-row';
+
+                let options = '<option value="">-- اختر العمود --</option>';
+                namesImportedHeaders.forEach((header, idx) => {
+                    let selected = '';
+                    const h = header.toLowerCase();
+                    if (field.id === 'names_map_name' && (h.includes('اسم') || h.includes('name'))) selected = 'selected';
+                    if (field.id === 'names_map_study' && (h.includes('دراس') || h.includes('study') || h.includes('صباح') || h.includes('مساء'))) selected = 'selected';
+                    options += `<option value="${idx}" ${selected}>${header}</option>`;
+                });
+
+                row.innerHTML = `
+                    <label>${field.label} ${field.required ? '<span style="color:#ff416c">*</span>' : ''}</label>
+                    <select id="${field.id}">${options}</select>
+                `;
+                container.appendChild(row);
+            });
+
+            document.getElementById('confirmNamesBtn').style.display = 'inline-flex';
+        }
+
+        function confirmNamesImport() {
+            const nameCol = parseInt(document.getElementById('names_map_name').value);
+            const studyCol = document.getElementById('names_map_study').value;
+
+            if (isNaN(nameCol)) {
+                showNamesError('يجب تحديد عمود اسم الطالب!');
+                return;
+            }
+
+            students = [];
+            nextId = 1;
+
+            namesImportedData.forEach((row) => {
+                const name = row[nameCol] ? String(row[nameCol]).trim() : '';
+                if (!name) return;
+
+                const study = studyCol !== '' ? String(row[parseInt(studyCol)]).trim() : '';
+
+                const student = {
+                    id: nextId++,
+                    name: name,
+                    study: study,
+                    exams: new Array(examCount).fill(0),
+                    homeworks: new Array(hwCount).fill(0),
+                    lab: 0,
+                    reports: 0,
+                    attendance: 0,
+                    practicalFinal: 0,
+                    writtenFinal: 0,
+                    imported: true
+                };
+                students.push(student);
+            });
+
+            // إخفاء قسم الأسماء وإظهار قسم الدرجات
+            document.getElementById('namesTemplateSection').style.display = 'none';
+            document.getElementById('gradesImportSection').classList.add('show');
+
+            renderTable();
+            updateUI();
+            alert(`✅ تم استيراد ${students.length} طالب/ة بنجاح! الآن يمكنك تحميل ملفات الدرجات لكل عمود.`);
+        }
+
+        // ═══════════════════════════════════════════════════
+        // ═══════ قسم تحميل ملفات الدرجات ═══════
+        // ═══════════════════════════════════════════════════
+
+        function openGradeImportModal(type, index, label) {
+            if (students.length === 0) {
+                alert('الرجاء تحميل قالب الأسماء أولاً!');
+                return;
+            }
+
+            currentImportType = type;
+            currentImportIndex = index;
+            currentImportLabel = label;
+
+            // إعادة تعيين
+            importedGradeData = null;
+            importedGradeHeaders = [];
+            document.getElementById('gradeFileInfo').classList.remove('show');
+            document.getElementById('gradeMappingContainer').innerHTML = '';
+            document.getElementById('gradeErrorMessage').classList.remove('show');
+            document.getElementById('gradeSuccessMessage').classList.remove('show');
+
+            document.getElementById('gradeImportTitle').innerHTML = `📥 تحميل درجات: ${label}`;
+
+            let maxVal = 10;
+            if (type === 'practicalFinal' || type === 'writtenFinal') maxVal = 25;
+
+            document.getElementById('gradeImportDesc').textContent = 
+                `الملف يجب أن يحتوي على عمود "اسم الطالب" وعمود "الدرجة" (من ${maxVal}) - سيتم المطابقة بالاسم`;
+
+            document.getElementById('gradeImportModalOverlay').style.display = 'flex';
+        }
+
+        function closeGradeImportModal() {
+            document.getElementById('gradeImportModalOverlay').style.display = 'none';
+            importedGradeData = null;
+            importedGradeHeaders = [];
+        }
+
+        function handleGradeFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const validTypes = ['.xlsx', '.xls', '.csv'];
+            const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+            if (!validTypes.includes(ext)) {
+                showGradeError('الملف يجب أن يكون بصيغة Excel أو CSV');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', codepage: 65001 });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+                    if (jsonData.length < 2) {
+                        showGradeError('الملف فارغ أو لا يحتوي على بيانات كافية');
+                        return;
+                    }
+
+                    importedGradeHeaders = jsonData[0].map(h => String(h).trim());
+                    importedGradeData = jsonData.slice(1).filter(row => row.some(cell => cell !== ''));
+
+                    document.getElementById('gradeFileName').textContent = file.name;
+                    document.getElementById('gradeFileDetails').textContent = ` | ${importedGradeData.length} سجل | ${importedGradeHeaders.length} عمود`;
+                    document.getElementById('gradeFileInfo').classList.add('show');
+
+                    showGradeSuccess(`تم قراءة الملف! ${importedGradeData.length} سجل`);
+                    showGradeMapping();
+
+                } catch (err) {
+                    showGradeError('خطأ في قراءة الملف: ' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function showGradeMapping() {
+            const container = document.getElementById('gradeMappingContainer');
+            container.innerHTML = '';
+
+            const fields = [
+                { id: 'grade_map_name', label: 'اسم الطالب (للمطابقة) *', required: true },
+                { id: 'grade_map_grade', label: `درجة ${currentImportLabel} *`, required: true }
+            ];
+
+            fields.forEach(field => {
+                const row = document.createElement('div');
+                row.className = 'mapping-row';
+
+                let options = '<option value="">-- اختر العمود --</option>';
+                importedGradeHeaders.forEach((header, idx) => {
+                    let selected = '';
+                    const h = header.toLowerCase();
+                    if (field.id === 'grade_map_name' && (h.includes('اسم') || h.includes('name'))) selected = 'selected';
+                    if (field.id === 'grade_map_grade' && (h.includes('درج') || h.includes('grade') || h.includes('علام') || h.includes('mark'))) selected = 'selected';
+                    options += `<option value="${idx}" ${selected}>${header}</option>`;
+                });
+
+                row.innerHTML = `
+                    <label>${field.label} ${field.required ? '<span style="color:#ff416c">*</span>' : ''}</label>
+                    <select id="${field.id}">${options}</select>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function confirmGradeImport() {
+            const nameCol = parseInt(document.getElementById('grade_map_name').value);
+            const gradeCol = parseInt(document.getElementById('grade_map_grade').value);
+
+            if (isNaN(nameCol) || isNaN(gradeCol)) {
+                showGradeError('يجب تحديد عمود الاسم وعمود الدرجة!');
+                return;
+            }
+
+            let matchedCount = 0;
+            let unmatchedNames = [];
+
+            importedGradeData.forEach((row) => {
+                const name = row[nameCol] ? String(row[nameCol]).trim() : '';
+                const gradeVal = parseFloat(row[gradeCol]) || 0;
+                if (!name) return;
+
+                // البحث عن الطالب بالاسم (مطابقة تقريبية)
+                let student = students.find(s => s.name.trim() === name);
+
+                // إذا لم يتم العثور، جرب مطابقة تقريبية
+                if (!student) {
+                    student = students.find(s => 
+                        s.name.trim().includes(name) || 
+                        name.includes(s.name.trim()) ||
+                        normalizeName(s.name) === normalizeName(name)
+                    );
+                }
+
+                if (student) {
+                    let maxVal = 10;
+                    if (currentImportType === 'practicalFinal' || currentImportType === 'writtenFinal') maxVal = 25;
+                    const numValue = Math.max(0, Math.min(maxVal, gradeVal));
+
+                    if (currentImportType === 'exam') student.exams[currentImportIndex] = numValue;
+                    else if (currentImportType === 'homework') student.homeworks[currentImportIndex] = numValue;
+                    else if (currentImportType === 'lab') student.lab = numValue;
+                    else if (currentImportType === 'reports') student.reports = numValue;
+                    else if (currentImportType === 'attendance') student.attendance = numValue;
+                    else if (currentImportType === 'practicalFinal') student.practicalFinal = numValue;
+                    else if (currentImportType === 'writtenFinal') student.writtenFinal = numValue;
+                    else if (currentImportType === 'midterm') {
+                        // درجة النصف = معدل الاختبارات، نضعها في الاختبار الأول كقيمة
+                        if (student.exams.length > 0) student.exams[0] = numValue;
+                    }
+
+                    matchedCount++;
+                } else {
+                    unmatchedNames.push(name);
+                }
+            });
+
+            closeGradeImportModal();
+            renderTable();
+            updateStats();
+
+            let msg = `✅ تم مطابقة ${matchedCount} طالب/ة بنجاح!`;
+            if (unmatchedNames.length > 0) {
+                msg += `\n⚠️ لم يتم العثور على ${unmatchedNames.length} طالب/ة:`;
+                msg += `\n${unmatchedNames.slice(0, 5).join('، ')}`;
+                if (unmatchedNames.length > 5) msg += ` و${unmatchedNames.length - 5} آخرين...`;
+            }
+            alert(msg);
+        }
+
+        function normalizeName(name) {
+            return name.replace(/[ً-ٰٟـ]/g, '') // إزالة التشكيل
+                       .replace(/ى/g, 'ي')
+                       .replace(/ة/g, 'ه')
+                       .replace(/\s+/g, ' ')
+                       .trim();
+        }
+
+        // ═══════════════════════════════════════════════════
+        // دوال المساعدة (رسائل)
+        // ═══════════════════════════════════════════════════
+        function showNamesError(msg) {
+            const el = document.getElementById('namesErrorMessage');
+            el.textContent = msg;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 5000);
+        }
+        function showNamesSuccess(msg) {
+            const el = document.getElementById('namesSuccessMessage');
+            el.textContent = msg;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 5000);
+        }
+        function showGradeError(msg) {
+            const el = document.getElementById('gradeErrorMessage');
+            el.textContent = msg;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 5000);
+        }
+        function showGradeSuccess(msg) {
+            const el = document.getElementById('gradeSuccessMessage');
+            el.textContent = msg;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 5000);
+        }
+
+        // ═══════════════════════════════════════════════════
+        // الجدول والحسابات
+        // ═══════════════════════════════════════════════════
+        function updateExamCount() {
+            const input = document.getElementById('examCount');
+            examCount = Math.max(1, Math.min(10, parseInt(input.value) || 4));
+            input.value = examCount;
+            updateHeaders();
+            students.forEach(s => {
+                while (s.exams.length < examCount) s.exams.push(0);
+                if (s.exams.length > examCount) s.exams = s.exams.slice(0, examCount);
+            });
+            renderTable();
+        }
+
+        function updateHwCount() {
+            const input = document.getElementById('hwCount');
+            hwCount = Math.max(1, Math.min(10, parseInt(input.value) || 2));
+            input.value = hwCount;
+            updateHeaders();
+            students.forEach(s => {
+                while (s.homeworks.length < hwCount) s.homeworks.push(0);
+                if (s.homeworks.length > hwCount) s.homeworks = s.homeworks.slice(0, hwCount);
+            });
+            renderTable();
+        }
+
+        function updateHeaders() {
+            const row = document.getElementById('subHeadersRow');
+            row.innerHTML = '';
+
+            for (let i = 1; i <= examCount; i++) {
+                const th = document.createElement('th');
+                th.innerHTML = `<input type="text" class="exam-name" id="examName${i}" value="اختبار ${i}" placeholder="اسم الاختبار">`;
+                row.appendChild(th);
+            }
+            for (let i = 1; i <= hwCount; i++) {
+                const th = document.createElement('th');
+                th.innerHTML = `<input type="text" class="hw-name" id="hwName${i}" value="واجب ${i}" placeholder="اسم الواجب">`;
+                row.appendChild(th);
+            }
+
+            const headerRow = document.querySelector('thead tr:first-child');
+            const examHeader = headerRow.querySelector('th:nth-child(4)');
+            const hwHeader = headerRow.querySelector('th:nth-child(5)');
+            if (examHeader) examHeader.colSpan = examCount;
+            if (hwHeader) hwHeader.colSpan = hwCount;
+        }
+
+        function addStudent() {
+            const student = {
+                id: nextId++,
+                name: '',
+                study: '',
+                exams: new Array(examCount).fill(0),
+                homeworks: new Array(hwCount).fill(0),
+                lab: 0,
+                reports: 0,
+                attendance: 0,
+                practicalFinal: 0,
+                writtenFinal: 0,
+                imported: false
+            };
+            students.push(student);
+            renderTable();
+            updateUI();
+            setTimeout(() => {
+                const input = document.getElementById(`name_${student.id}`);
+                if (input) input.focus();
+            }, 100);
+        }
+
+        function deleteStudent(id) {
+            pendingAction = () => {
+                students = students.filter(s => s.id !== id);
+                renderTable();
+                updateUI();
+            };
+            showModal('حذف طالب', 'هل أنت متأكد من حذف هذا الطالب؟');
+        }
+
+        function updateStudentName(id, value) {
+            const student = students.find(s => s.id === id);
+            if (student) student.name = value;
+        }
+
+        function updateStudentStudy(id, value) {
+            const student = students.find(s => s.id === id);
+            if (student) student.study = value;
+        }
+
+        function updateGrade(id, field, index, value) {
+            const student = students.find(s => s.id === id);
+            if (!student) return;
+
+            let numValue;
+            if (field === 'practicalFinal' || field === 'writtenFinal') {
+                numValue = Math.max(0, Math.min(25, parseFloat(value) || 0));
+            } else {
+                numValue = Math.max(0, Math.min(10, parseFloat(value) || 0));
+            }
+
+            if (field === 'exam') student.exams[index] = numValue;
+            else if (field === 'homework') student.homeworks[index] = numValue;
+            else if (field === 'lab') student.lab = numValue;
+            else if (field === 'reports') student.reports = numValue;
+            else if (field === 'attendance') student.attendance = numValue;
+            else if (field === 'practicalFinal') student.practicalFinal = numValue;
+            else if (field === 'writtenFinal') student.writtenFinal = numValue;
+
+            updateCalculations(id);
+            updateStats();
+        }
+
+        function calculateExamAverage(student) {
+            const total = student.exams.reduce((a, b) => a + b, 0);
+            const avg = examCount > 0 ? total / examCount : 0;
+            return Math.min(10, Math.round(avg * 100) / 100);
+        }
+
+        function calculateHomeworkAverage(student) {
+            const total = student.homeworks.reduce((a, b) => a + b, 0);
+            const avg = hwCount > 0 ? total / hwCount : 0;
+            return Math.min(10, Math.round(avg * 100) / 100);
+        }
+
+        function calculateFormative(student) {
+            const examAvg = calculateExamAverage(student);
+            const hwAvg = calculateHomeworkAverage(student);
+            const formative = examAvg + hwAvg + student.lab + student.reports + student.attendance;
+            return Math.min(40, Math.round(formative * 100) / 100);
+        }
+
+        function calculateMidterm(student) {
+            const midterm = calculateExamAverage(student);
+            return Math.min(10, Math.round(midterm * 100) / 100);
+        }
+
+        function calculateFinal(student) {
+            const formative = calculateFormative(student);
+            const midterm = calculateMidterm(student);
+            const final = formative + midterm;
+            return Math.min(50, Math.round(final * 100) / 100);
+        }
+
+        function updateCalculations(id) {
+            const student = students.find(s => s.id === id);
+            if (!student) return;
+
+            const formative = calculateFormative(student);
+            const midterm = calculateMidterm(student);
+            const final = calculateFinal(student);
+
+            const formativeCell = document.getElementById(`formative_${id}`);
+            const midtermCell = document.getElementById(`midterm_${id}`);
+            const finalCell = document.getElementById(`final_${id}`);
+
+            if (formativeCell) formativeCell.textContent = formative.toFixed(2);
+            if (midtermCell) midtermCell.textContent = midterm.toFixed(2);
+            if (finalCell) {
+                finalCell.textContent = final.toFixed(2);
+                if (final >= 25) {
+                    finalCell.classList.add('highlight-pass');
+                    finalCell.classList.remove('highlight-fail');
+                } else {
+                    finalCell.classList.add('highlight-fail');
+                    finalCell.classList.remove('highlight-pass');
+                }
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('studentsBody');
+            const emptyState = document.getElementById('emptyState');
+
+            if (students.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            tbody.innerHTML = '';
+
+            students.forEach((student, index) => {
+                const tr = document.createElement('tr');
+
+                let html = `<td>${index + 1}</td>`;
+
+                html += `<td><input type="text" class="student-name" id="name_${student.id}" 
+                    value="${student.name}" placeholder="اسم الطالب"
+                    onchange="updateStudentName(${student.id}, this.value)"></td>`;
+
+                // الدراسة
+                const studyClass = student.study.includes('مساء') ? 'study-evening' : 'study-morning';
+                html += `<td><input type="text" class="student-name" style="font-size:0.85em;" 
+                    value="${student.study}" placeholder="صباحية/مسائية"
+                    onchange="updateStudentStudy(${student.id}, this.value)">
+                    ${student.study ? `<span class="study-badge ${studyClass}">${student.study}</span>` : ''}</td>`;
+
+                for (let i = 0; i < examCount; i++) {
+                    html += `<td><input type="number" class="grade-input" 
+                        value="${student.exams[i] || 0}" min="0" max="10" step="0.1"
+                        onchange="updateGrade(${student.id}, 'exam', ${i}, this.value)"></td>`;
+                }
+
+                for (let i = 0; i < hwCount; i++) {
+                    html += `<td><input type="number" class="grade-input" 
+                        value="${student.homeworks[i] || 0}" min="0" max="10" step="0.1"
+                        onchange="updateGrade(${student.id}, 'homework', ${i}, this.value)"></td>`;
+                }
+
+                html += `<td><input type="number" class="grade-input" 
+                    value="${student.lab}" min="0" max="10" step="0.1"
+                    onchange="updateGrade(${student.id}, 'lab', 0, this.value)"></td>`;
+
+                html += `<td><input type="number" class="grade-input" 
+                    value="${student.reports}" min="0" max="10" step="0.1"
+                    onchange="updateGrade(${student.id}, 'reports', 0, this.value)"></td>`;
+
+                html += `<td><input type="number" class="grade-input" 
+                    value="${student.attendance}" min="0" max="10" step="0.1"
+                    onchange="updateGrade(${student.id}, 'attendance', 0, this.value)"></td>`;
+
+                const formative = calculateFormative(student);
+                const midterm = calculateMidterm(student);
+                const final = calculateFinal(student);
+                const passClass = final >= 25 ? 'highlight-pass' : 'highlight-fail';
+
+                html += `<td class="total-cell" id="formative_${student.id}">${formative.toFixed(2)}</td>`;
+                html += `<td class="total-cell" id="midterm_${student.id}">${midterm.toFixed(2)}</td>`;
+
+                html += `<td><input type="number" class="grade-input" 
+                    value="${student.practicalFinal}" min="0" max="25" step="0.1"
+                    onchange="updateGrade(${student.id}, 'practicalFinal', 0, this.value)"></td>`;
+
+                html += `<td><input type="number" class="grade-input" 
+                    value="${student.writtenFinal}" min="0" max="25" step="0.1"
+                    onchange="updateGrade(${student.id}, 'writtenFinal', 0, this.value)"></td>`;
+
+                html += `<td class="final-grade ${passClass}" id="final_${student.id}">${final.toFixed(2)}</td>`;
+                html += `<td><button class="delete-btn" onclick="deleteStudent(${student.id})">×</button></td>`;
+
+                tr.innerHTML = html;
+                tbody.appendChild(tr);
+            });
+
+            updateStats();
+        }
+
+        function updateStats() {
+            const statsBar = document.getElementById('statsBar');
+            if (students.length === 0) {
+                statsBar.style.display = 'none';
+                return;
+            }
+
+            statsBar.style.display = 'flex';
+            document.getElementById('totalStudents').textContent = students.length;
+
+            const formatives = students.map(s => calculateFormative(s));
+            const midterms = students.map(s => calculateMidterm(s));
+            const finals = students.map(s => calculateFinal(s));
+
+            const avgFormative = formatives.reduce((a, b) => a + b, 0) / formatives.length;
+            const avgMid = midterms.reduce((a, b) => a + b, 0) / midterms.length;
+            const avgFinal = finals.reduce((a, b) => a + b, 0) / finals.length;
+
+            const passed = finals.filter(f => f >= 25).length;
+            const passRate = (passed / finals.length * 100).toFixed(1);
+
+            document.getElementById('avgFormative').textContent = avgFormative.toFixed(2);
+            document.getElementById('avgMid').textContent = avgMid.toFixed(2);
+            document.getElementById('avgFinal').textContent = avgFinal.toFixed(2);
+            document.getElementById('passRate').textContent = passRate + '%';
+        }
+
+        function updateUI() {
+            const emptyState = document.getElementById('emptyState');
+            const statsBar = document.getElementById('statsBar');
+
+            if (students.length === 0) {
+                emptyState.style.display = 'block';
+                statsBar.style.display = 'none';
+            } else {
+                emptyState.style.display = 'none';
+            }
+        }
+
+        function exportToExcel() {
+            if (students.length === 0) {
+                alert('لا يوجد بيانات للتصدير!');
+                return;
+            }
+
+            const data = [];
+            const headerRow1 = ['ت', 'اسم الطالب', 'الدراسة'];
+            for (let i = 1; i <= examCount; i++) {
+                const name = document.getElementById(`examName${i}`)?.value || `اختبار ${i}`;
+                headerRow1.push(name + ' (من 10)');
+            }
+            for (let i = 1; i <= hwCount; i++) {
+                const name = document.getElementById(`hwName${i}`)?.value || `واجب ${i}`;
+                headerRow1.push(name + ' (من 10)');
+            }
+            headerRow1.push('المختبر (من 10)', 'التقارير (من 10)', 'الحضور (من 10)', 'السعي التكويني 40%', 'درجة النصف 10%', 'الفاينل العملي (من 25)', 'الفاينل الورقي (من 25)', 'السعي النهائي 50%');
+            data.push(headerRow1);
+
+            students.forEach((student, index) => {
+                const row = [index + 1, student.name || 'طالب ' + (index + 1), student.study];
+                student.exams.forEach(grade => row.push(grade));
+                student.homeworks.forEach(grade => row.push(grade));
+                row.push(student.lab, student.reports, student.attendance);
+                row.push(calculateFormative(student), calculateMidterm(student), student.practicalFinal, student.writtenFinal, calculateFinal(student));
+                data.push(row);
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wscols = [{wch: 5}, {wch: 25}, {wch: 12}];
+            for (let i = 0; i < examCount + hwCount + 8; i++) wscols.push({wch: 14});
+            ws['!cols'] = wscols;
+            ws['!dir'] = 'rtl';
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'درجات الطلاب');
+
+            const date = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(wb, `درجات_الطلاب_${date}.xlsx`);
+        }
+
+        function clearAll() {
+            pendingAction = () => {
+                students = [];
+                nextId = 1;
+                document.getElementById('namesTemplateSection').style.display = 'block';
+                document.getElementById('gradesImportSection').classList.remove('show');
+                renderTable();
+                updateUI();
+            };
+            showModal('مسح جميع البيانات', 'هل أنت متأكد من مسح جميع البيانات؟ ستحتاج لإعادة تحميل قالب الأسماء.');
+        }
+
+        function showModal(title, message) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            document.getElementById('modalOverlay').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').style.display = 'none';
+            pendingAction = null;
+        }
+
+        function confirmAction() {
+            if (pendingAction) {
+                pendingAction();
+                pendingAction = null;
+            }
+            closeModal();
+        }
+
+        document.getElementById('modalOverlay').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.getElementById('gradeImportModalOverlay').addEventListener('click', function(e) {
+            if (e.target === this) closeGradeImportModal();
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeModal();
+                closeGradeImportModal();
+            }
+            if (e.ctrlKey && e.key === 'Enter') addStudent();
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                exportToExcel();
+            }
+        });
+    </script>
+</body>
+</html>
